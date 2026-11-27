@@ -1,0 +1,58 @@
+name: retslav-keepalive
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/10 * * * *"   # 备用；实际定时由 cron-job.org 外部腿触发
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check & wake
+        id: run
+        continue-on-error: true
+        env:
+          TARGETS: ${{ secrets.RETSLAV_TARGETS }}
+          RETSLAV_COOKIE_A: ${{ secrets.RETSLAV_COOKIE_A }}
+          RETSLAV_COOKIE_B: ${{ secrets.RETSLAV_COOKIE_B }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+        run: python3 keepalive.py
+
+      - name: Persist refreshed session cookies
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          OLD_A: ${{ secrets.RETSLAV_COOKIE_A }}
+          OLD_B: ${{ secrets.RETSLAV_COOKIE_B }}
+        run: |
+          for pair in "A:$OLD_A" "B:$OLD_B"; do
+            name="${pair%%:*}"; old="${pair#*:}"
+            f="cookie_${name}.txt"
+            [ -f "$f" ] || continue
+            new=$(cat "$f")
+            if [ -n "$new" ] && [ "$new" != "$old" ]; then
+              gh secret set "RETSLAV_COOKIE_${name}" --repo "${GITHUB_REPOSITORY}" --body "$new"
+              echo "cookie ${name} 已更新"
+            else
+              echo "cookie ${name} 未变化"
+            fi
+          done
+
+      - name: Fail if keepalive failed
+        if: steps.run.outcome == 'failure'
+        run: exit 1
