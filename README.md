@@ -27,7 +27,7 @@ Retslav 免费游戏服（service `380` / Pterodactyl `ab4b929d`，代理节点 
 3. 手动跑一次 `Actions → retslav-keepalive → Run workflow`，确认日志里出现 `[ok] 容器在跑` 或 `[ok] 已拉起`。
 4. 外部定时腿（GitHub 原生 schedule 在该账号基本不 fire）：cron-job.org 建 job
    `POST https://api.github.com/repos/<owner>/retslav-keepalive/actions/workflows/keepalive.yml/dispatches`
-   body `{"ref":"main"}`，header 字典形态带 `Authorization: token <PAT>`。
+   body `{"ref":"master"}`，header 字典形态带 `Authorization: token <PAT>`。
 
 ## 本地试跑
 
